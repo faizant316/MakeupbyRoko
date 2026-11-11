@@ -3,6 +3,7 @@ import { lockScroll, unlockScroll } from '@/lib/useScrollLock';
 import { useModalLenis, scrollModalTop } from '@/lib/modalLenis';
 import { ctaLabel, earliestDateLabel, leadLabelFor, showsEarliestDate } from '@/lib/serviceCopy';
 import { STUDIO_TOWN } from '@/lib/studio';
+import { photoFocus } from '@/lib/photoFocus';
 import CtaArrow from './CtaArrow';
 
 // Same hook, no SSR warning. The lock/unlock and the opening FLIP both have to
@@ -66,8 +67,8 @@ function PhotoCarousel({ photos, idx }) {
           src={src}
           alt=""
           draggable={false}
-          className="absolute inset-0 w-full h-full object-cover object-top select-none"
-          style={{ opacity: i === idx ? 1 : 0, transition: 'opacity 0.38s ease', zIndex: i === idx ? 1 : 0 }}
+          className="absolute inset-0 w-full h-full object-cover select-none"
+          style={{ objectPosition: photoFocus(src), opacity: i === idx ? 1 : 0, transition: 'opacity 0.38s ease', zIndex: i === idx ? 1 : 0 }}
         />
       ))}
     </div>

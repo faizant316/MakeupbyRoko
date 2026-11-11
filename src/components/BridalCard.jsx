@@ -1,4 +1,5 @@
 import { bestFor, cardFacts, ctaLabel, placeLine } from '@/lib/serviceCopy';
+import { photoFocus } from '@/lib/photoFocus';
 import ServiceSpecs from './ServiceSpecs';
 import CtaArrow from './CtaArrow';
 
@@ -34,7 +35,7 @@ export default function BridalCard({ svc, idx, onSelect, onViewDetail }) {
         <div className="aspect-[16/9] lg:aspect-[16/10] overflow-hidden bg-[#f5f5f5] flex-shrink-0 relative">
           <img src={svc.photo} alt={svc.title} loading="lazy" decoding="async"
             className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-            style={{ objectPosition: svc.title === 'Bridal Trial' ? 'center 42%' : 'top' }} />
+            style={{ objectPosition: photoFocus(svc.photo) }} />
           {svc.photos?.length > 1 && (
             <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full"
               style={{ background: 'rgba(0,0,0,0.55)' }}>

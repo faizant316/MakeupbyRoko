@@ -1,4 +1,5 @@
 import { bestFor, ctaLabel, placeLine } from '@/lib/serviceCopy';
+import { photoFocus } from '@/lib/photoFocus';
 import CtaArrow from './CtaArrow';
 
 const PhotoBadge = ({ count }) => (
@@ -22,11 +23,16 @@ export default function NonBridalCard({ svc, onSelect, onOpenClassModal, onViewD
       style={{ touchAction: 'manipulation' }}
       onClick={(e) => onViewDetail && onViewDetail(svc, e)}
     >
-      {/* Photo — top on mobile, right on desktop */}
-      <div className="sm:hidden w-full h-[220px] overflow-hidden bg-[#f5f5f5] flex-shrink-0 relative">
+      {/* Photo — top on mobile, right on desktop.
+          4:3 rather than a fixed 220px tall. At a fixed height the crop got
+          tighter the wider the phone was, and on a Pro Max the Photoshoot
+          face was taller than the box: no position could fit forehead and
+          chin at once. A ratio keeps the same share of the photo on every
+          phone. */}
+      <div className="sm:hidden w-full aspect-[4/3] overflow-hidden bg-[#f5f5f5] flex-shrink-0 relative">
         <img src={svc.photo} alt={svc.title} loading="lazy" decoding="async"
           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-          style={{ objectPosition: 'center 35%' }} />
+          style={{ objectPosition: photoFocus(svc.photo) }} />
         {svc.photos?.length > 1 && <PhotoBadge count={svc.photos.length} />}
       </div>
 
@@ -120,7 +126,7 @@ export default function NonBridalCard({ svc, onSelect, onOpenClassModal, onViewD
       <div className="hidden sm:block w-[30%] flex-shrink-0 overflow-hidden bg-[#f5f5f5] relative">
         <img src={svc.photo} alt={svc.title} loading="lazy" decoding="async"
           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-          style={{ objectPosition: 'center 35%' }} />
+          style={{ objectPosition: photoFocus(svc.photo) }} />
         {svc.photos?.length > 1 && <PhotoBadge count={svc.photos.length} />}
       </div>
     </div>
