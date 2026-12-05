@@ -1,69 +1,111 @@
-﻿import { useState, useEffect } from 'react';
-import TestimonialPhone from './TestimonialPhone';
+﻿import { useState, useEffect, useRef, useCallback } from 'react';
+import TestimonialPhone, { threadTimeline } from './TestimonialPhone';
 import LeaveReviewForm from './LeaveReviewForm';
 import ApprovedReviews from './ApprovedReviews';
 
-// Screenshots live in public/reviews. They used to load from media.base44.com
-// (the platform this site was migrated off) as ~500 KB PNGs each, 2.4 MB for
-// five phone screenshots; the WebP copies are the same 576x1024 pixels at
-// ~55 KB, and no longer depend on an old account staying alive.
+// Real texts from Roko's clients, word for word (typos and all), taken from the
+// screenshots in public/reviews. Each one plays as the iMessage thread it came
+// from; a text too long for one screen is split where the client started a new
+// paragraph or sentence. Left out: the paragraph in #4 about her photographer's
+// family passing, which isn't about the makeup.
 const REVIEWS = [
   {
-    image: '/reviews/review-1.webp',
-    name: 'Engagement Client',
-    service: 'Full Glam',
-    quote: '"I never felt so beautiful before and everyone told me I look like a doll… ur work is absolute magic"',
+    name: 'Engagement glam',
+    msgs: [
+      'Hey love.... I can’t not express how you made me feel on my engagement, I never felt so beautiful before and everyone told me I look like a doll... this is all bc of you!!! I absolutely loved my look and all the girls kept asking who did my makeup... ur work is absolute magic and ur such a sweetheart inside and out. I’m so glad I got dolled up by you and your sister, both of ur work made my night extra special, I can not thank you and ur sister enough.....💕❤️❤️🙏🏻',
+      'I’ll send u few clicks wen I get my pics 🙌🏻🙌🏻🙌🏻😭😘',
+    ],
   },
   {
-    image: '/reviews/review-2.webp',
-    name: 'Bridal Client',
-    service: 'Bridal Package',
-    quote: '"My favorite part about the wedding was my makeup. Your my one and only favorite artist."',
+    name: 'Wedding week glam',
+    msgs: [
+      'Hi roko, I just want to say thank you so much for dollying me up. You made my wedding week very special. My favorite part about the wedding was my makeup. Went perfectly with my outfits. Wish I had you for the reception too lol. Words can’t explain how happy I am with your work. Thank you for all the effort you had put in. Your my one and only favorite artist. 😘💖❤️',
+    ],
   },
   {
-    image: '/reviews/review-3.webp',
-    name: 'Bridal Client',
-    service: 'Bridal Package',
-    quote: '"Everyone LOVED both my makeup and hair. They said I was a princess. You two are the best both inside and out!"',
+    name: 'Bridal hair & makeup',
+    msgs: [
+      'I wanted to say thank you both so much for yesterday. Everyone LOVED both my makeup and hair. They said I was a princess. Thank you for making me feel so beautiful on my big day. Seriously, you two are amazing at what you do and I could not believe how gorgeous my hair and makeup were.',
+      'Not only that but thank you for just being two amazing human beings. You made me feel so at ease and I appreciate the all the laughs to calm my nerves. You two are the best both inside and out!',
+    ],
   },
   {
-    image: '/reviews/review-4.webp',
-    name: 'NY Bridal Client',
-    service: 'Bridal Package',
-    quote: '"You both have officially ruined NY artists for me… no one is good enough for us anymore since you and Roko"',
+    name: 'New York bride',
+    msgs: [
+      'Well hello there love! Omg I miss you girls so much 💕',
+      'First of all, I’d like say- you both have officially ruined NY artists for me, my sister and my mom because no one is good enough for us anymore since you and Roko 🤣🤣 Like I don’t know how we get our makeup and hair done now. Everyone else is just ugh lol 😩 Whenever my sis gets married, I hope you know you’ll be back in NY 😬😬😘 Compliments everywhere on our makeup!!',
+      'I hope you and Roko are doing well! If you’re ever in NY doing a wedding, please let me know! I’m going to book you guys and find somewhere to go with my face and hair😂',
+    ],
   },
   {
-    image: '/reviews/review-5.webp',
-    name: 'Bridal Client',
-    service: 'Full Glam',
-    quote: '"I got told I looked like a princess countless times… I had sweat DRIPPING down my face all night & my makeup did not budge"',
+    name: 'Bridal glam',
+    msgs: [
+      'Girrrrllll! The amount of compliments I got on my makeup was overwhelming in the greatest way possible! I got told that I looked like a princess countless amount of times & I knew it was thanks to both you & shak. Im telling you, I had sweat DRIPPING down my face all night & my makeup did not budge. I heavily believe that if I slept in it & woke up the next more it still would’ve been flawless.',
+      'You & shak made my getting ready experience one to remember, truly. I had sooo much fun working with you guys. The amount of knowledge you guys have about hair and makeup is unreal!! I would recommend you both to anyone in a heartbeat. Thank you again!! 💗',
+    ],
   },
 ];
 
+const DWELL_MS = 4500; // after a thread has played, before the next one starts
+const HOLD_MS = 15000; // someone scrolled or touched the phone: give them time to read
+
+function NavButton({ dir, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={dir < 0 ? 'Previous text' : 'Next text'}
+      className="flex-shrink-0 w-12 h-12 rounded-full grid place-items-center border border-[#E8DDE1] text-[#111] transition-[background-color,border-color,color,transform] duration-200 hover:bg-[#111] hover:border-[#111] hover:text-white active:scale-95"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px]">
+        <polyline points={dir < 0 ? '15 18 9 12 15 6' : '9 18 15 12 9 6'} />
+      </svg>
+    </button>
+  );
+}
+
 export default function Testimonials() {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const [active, setActive] = useState(0);
+  const [run, setRun] = useState(0); // bumps whenever the current thread should play from the top
+  const [onScreen, setOnScreen] = useState(false);
+  const [paused, setPaused] = useState(false); // pointer or keyboard focus on the phone
+  const holdUntil = useRef(0);
+  const phoneRef = useRef(null);
 
-  // Auto-cycle through screenshots
+  const step = useCallback((d) => {
+    setActive((a) => (a + d + REVIEWS.length) % REVIEWS.length);
+    setRun((r) => r + 1);
+  }, []);
+  const hold = useCallback(() => { holdUntil.current = Date.now() + HOLD_MS; }, []);
+
+  // Play the thread when the phone comes into view, and replay it when you come back.
   useEffect(() => {
-    if (isPaused) return;
-    const interval = setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % REVIEWS.length);
-    }, 4500);
-    return () => clearInterval(interval);
-  }, [isPaused]);
+    const el = phoneRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => {
+      setOnScreen(e.isIntersecting);
+      if (e.isIntersecting) setRun((r) => r + 1);
+    }, { threshold: 0.5 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
-  const goTo = (i) => {
-    setActiveIndex((i + REVIEWS.length) % REVIEWS.length);
-    setIsPaused(true);
-    setTimeout(() => setIsPaused(false), 6000);
-  };
-  const prev = () => goTo(activeIndex - 1);
-  const next = () => goTo(activeIndex + 1);
+  // Move on to the next text once this one has played and had time to be read.
+  useEffect(() => {
+    if (!onScreen || paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let id;
+    const wait = (ms) => {
+      id = setTimeout(() => {
+        const left = holdUntil.current - Date.now();
+        if (left > 0) wait(left);
+        else step(1);
+      }, ms);
+    };
+    wait(threadTimeline(REVIEWS[active].msgs).end + DWELL_MS);
+    return () => clearTimeout(id);
+  }, [active, run, onScreen, paused, step]);
 
-  const allImages = REVIEWS.map((r) => r.image);
-
-  const current = REVIEWS[activeIndex];
+  const current = REVIEWS[active];
 
   return (
     <section id="reviews" className="bg-white py-[clamp(4rem,8vw,7rem)] overflow-hidden">
@@ -105,137 +147,45 @@ export default function Testimonials() {
           </div>
         </div>
 
-        {/* Desktop: Phone left + Review form right */}
-        <div className="hidden md:grid grid-cols-2 gap-12 items-center">
+        {/* The phone with its arrows, then the review form (side by side from md up) */}
+        <div className="grid md:grid-cols-2 gap-10 md:gap-12 items-center">
 
-          {/* Left — Phone with crossfading screenshots */}
-          <div className="flex flex-col items-center">
-            <div className="flex items-center gap-4">
-              {/* Left arrow */}
-              <button onClick={prev} aria-label="Previous review" className="flex items-center justify-center text-[#ccc] hover:text-[#D4A0B0] transition-all flex-shrink-0 w-11 h-11">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <div className="relative" style={{ width: '280px' }}>
-                <TestimonialPhone images={allImages} activeIndex={activeIndex} onNext={next} onPrev={prev} />
-              </div>
-              {/* Right arrow */}
-              <button onClick={next} aria-label="Next review" className="flex items-center justify-center text-[#ccc] hover:text-[#D4A0B0] transition-all flex-shrink-0 w-11 h-11">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+          <div
+            className="flex flex-col items-center"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)}
+            onBlur={() => setPaused(false)}
+          >
+            <div ref={phoneRef} className="w-full">
+              <TestimonialPhone review={current} run={run} onSwipe={step} onHold={hold} />
             </div>
 
-            {/* Quote + info below phone */}
-            <div className="mt-6 text-center max-w-[340px] transition-all duration-700" key={activeIndex}
-              style={{ animation: 'fadeSlideDown 0.6s ease-out' }}
-            >
-              <p className="font-serif italic text-[0.95rem] text-[#555] leading-[1.7] mb-3">
-                {current.quote}
+            <div className="mt-8 w-full max-w-[340px] flex items-center justify-between gap-4">
+              <NavButton dir={-1} onClick={() => step(-1)} />
+              <p className="min-w-0 text-center leading-tight">
+                <span className="block text-[1.05rem] text-[#111]">{current.name}</span>
+                <span className="block mt-1.5 text-[0.65rem] font-semibold tracking-[0.12em] uppercase text-[#b5a99a]">
+                  Text {active + 1} of {REVIEWS.length}
+                </span>
               </p>
-              <div className="flex items-center justify-center gap-2">
-                <span className="text-[0.65rem] font-semibold tracking-[0.12em] uppercase text-[#b5a99a]">
-                  {current.name}
-                </span>
-                <span className="text-[#ddd]">·</span>
-                <span className="text-[0.65rem] tracking-[0.08em] uppercase text-[#D4A0B0]">
-                  {current.service}
-                </span>
-              </div>
-            </div>
-
-            {/* Dots */}
-            <div className="flex gap-2 mt-5">
-              {REVIEWS.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => goTo(i)}
-                  aria-label={`Go to review ${i + 1}`}
-                  aria-current={activeIndex === i}
-                  className={`relative rounded-full transition-all duration-300 before:absolute before:content-[''] before:-inset-y-[21px] before:-inset-x-2 ${
-                    activeIndex === i ? 'w-6 h-2 bg-[#D4A0B0]' : 'w-2 h-2 bg-[#e8e2dc] hover:bg-[#d5cdc5]'
-                  }`}
-                />
-              ))}
+              <NavButton dir={1} onClick={() => step(1)} />
             </div>
           </div>
 
-          {/* Right — Leave a Review */}
-          <div className="bg-white rounded-xl p-8 border border-[#EDD8E0]/60 shadow-[0_8px_40px_rgba(212,160,176,0.12),_0_1px_6px_rgba(0,0,0,0.04)]">
-            <div className="mb-6">
+          {/* Leave a Review */}
+          <div className="relative z-10 bg-white rounded-xl p-6 md:p-8 border border-[#EDD8E0]/60 shadow-[0_8px_40px_rgba(212,160,176,0.12),_0_1px_6px_rgba(0,0,0,0.04)]">
+            <div className="mb-5 md:mb-6">
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-[#D4A0B0] text-sm">✦</span>
                 <span className="text-[0.65rem] font-semibold tracking-[0.14em] uppercase text-[#8A4A63]">Share Your Experience</span>
               </div>
-              <h3 className="font-serif text-[1.5rem] text-[#111]" style={{ fontWeight: 300 }}>
+              <h3 className="font-serif text-[1.3rem] md:text-[1.5rem] text-[#111]" style={{ fontWeight: 300 }}>
                 Leave a <em style={{ fontStyle: 'italic', color: '#D4A0B0' }}>Review</em>
               </h3>
-              <p className="text-[0.8rem] text-[#999] mt-1 leading-relaxed">
+              <p className="hidden md:block text-[0.8rem] text-[#999] mt-1 leading-relaxed">
                 Had a great experience? I'd love to hear from you!
               </p>
-            </div>
-            <LeaveReviewForm />
-          </div>
-        </div>
-
-        {/* Mobile: Stacked — phone carousel then review form */}
-        <div className="md:hidden flex flex-col items-center gap-10">
-
-          {/* Phone with crossfade */}
-          <div className="flex flex-col items-center">
-            <div className="flex items-center gap-3">
-              <button onClick={prev} aria-label="Previous review" className="flex items-center justify-center text-[#ccc] hover:text-[#D4A0B0] transition-all flex-shrink-0 w-11 h-11">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <div className="relative" style={{ width: '260px' }}>
-                <TestimonialPhone images={allImages} activeIndex={activeIndex} onNext={next} onPrev={prev} />
-              </div>
-              <button onClick={next} aria-label="Next review" className="flex items-center justify-center text-[#ccc] hover:text-[#D4A0B0] transition-all flex-shrink-0 w-11 h-11">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-            </div>
-
-            <div className="mt-5 text-center max-w-[300px]" key={activeIndex}
-              style={{ animation: 'fadeSlideDown 0.6s ease-out' }}
-            >
-              <p className="font-serif italic text-[0.9rem] text-[#555] leading-[1.7] mb-2">
-                {current.quote}
-              </p>
-              <div className="flex items-center justify-center gap-2">
-                <span className="text-[0.6rem] font-semibold tracking-[0.12em] uppercase text-[#b5a99a]">
-                  {current.name}
-                </span>
-                <span className="text-[#ddd]">·</span>
-                <span className="text-[0.6rem] tracking-[0.08em] uppercase text-[#D4A0B0]">
-                  {current.service}
-                </span>
-              </div>
-            </div>
-
-            {/* Dots */}
-            <div className="flex gap-2 mt-4">
-              {REVIEWS.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => goTo(i)}
-                  aria-label={`Go to review ${i + 1}`}
-                  aria-current={activeIndex === i}
-                  className={`relative rounded-full transition-all duration-300 before:absolute before:content-[''] before:-inset-y-[21px] before:-inset-x-2 ${
-                    activeIndex === i ? 'w-5 h-1.5 bg-[#D4A0B0]' : 'w-1.5 h-1.5 bg-[#e8e2dc]'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Review form */}
-          <div className="w-full bg-white rounded-xl p-6 border border-[#EDD8E0]/60 shadow-[0_8px_40px_rgba(212,160,176,0.12),_0_1px_6px_rgba(0,0,0,0.04)] relative z-10 pointer-events-auto">
-            <div className="mb-5">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-[#D4A0B0] text-sm">✦</span>
-                <span className="text-[0.65rem] font-semibold tracking-[0.14em] uppercase text-[#8A4A63]">Share Your Experience</span>
-              </div>
-              <h3 className="font-serif text-[1.3rem] text-[#111]" style={{ fontWeight: 300 }}>
-                Leave a <em style={{ fontStyle: 'italic', color: '#D4A0B0' }}>Review</em>
-              </h3>
             </div>
             <LeaveReviewForm />
           </div>

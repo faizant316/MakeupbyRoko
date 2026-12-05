@@ -1,0 +1,271 @@
+/* A client's text, drawn as a real iMessage thread inside the iPhone frame.
+   Everything on the screen is sized in cqw (1% of the screen's width), so the
+   whole phone scales as one piece, from the mobile size up to the desktop one. */
+
+.phone {
+  position: relative;
+  width: min(292px, 76vw);
+  aspect-ratio: 840 / 1655;
+  margin: 0 auto;
+  user-select: none;
+}
+@media (min-width: 768px) {
+  .phone { width: min(318px, 100%); }
+}
+
+/* soft pink halo and a grounding shadow behind the phone */
+.glow {
+  position: absolute;
+  inset: -46px;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, rgba(212, 160, 176, 0.38) 0%, transparent 62%);
+  filter: blur(44px);
+}
+.shade {
+  position: absolute;
+  inset: -25px;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 60%, rgba(0, 0, 0, 0.15) 0%, transparent 65%);
+  filter: blur(30px);
+}
+
+.body { position: absolute; inset: 0; z-index: 1; }
+
+/* the frame's screen opening is x 71-768, y 71-1583 of 840x1655 */
+.frame {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.2));
+}
+.screen {
+  position: absolute;
+  z-index: 1;
+  left: 8.45%;
+  right: 8.45%;
+  top: 4.29%;
+  bottom: 4.29%;
+  border-radius: 13.5% / 6.2%;
+  overflow: hidden;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  color: #000;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+  touch-action: pan-y;
+}
+/* home indicator */
+.screen::after {
+  content: "";
+  position: absolute;
+  left: 32%;
+  right: 32%;
+  bottom: 2.2cqw;
+  height: 1.5cqw;
+  border-radius: 1cqw;
+  background: #000;
+}
+
+/* status bar: the Dynamic Island is part of the frame image */
+.status {
+  flex: none;
+  height: 15cqw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2.4cqw 7cqw 0 10cqw;
+  font-size: 5.4cqw;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.icons { display: flex; align-items: center; gap: 1.4cqw; }
+.icons svg { height: 3.7cqw; width: auto; fill: #000; }
+
+/* conversation header: back chevron, contact photo, name */
+.head {
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2cqw;
+  padding: 0.6cqw 0 2.8cqw;
+  background: #f6f6f6;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+.back { position: absolute; left: 2.6cqw; top: 3.4cqw; width: 7cqw; height: 7cqw; color: #0a84ff; }
+.avatar {
+  flex: none;
+  width: 12.5cqw;
+  height: 12.5cqw;
+  border-radius: 50%;
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+  background: linear-gradient(#a9aeba, #878b97);
+}
+.avatar svg { width: 84%; height: 84%; fill: #fff; }
+.name { display: flex; align-items: center; gap: 0.8cqw; font-size: 3.6cqw; line-height: 1.1; }
+.name::after {
+  content: "";
+  width: 1.4cqw;
+  height: 1.4cqw;
+  border: solid #8e8e93;
+  border-width: 0 0.4cqw 0.4cqw 0;
+  transform: rotate(-45deg);
+}
+
+/* the thread scrolls like a real one when a text runs longer than the screen */
+.thread {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.3cqw;
+  padding: 3cqw 4.4cqw 4cqw 6cqw;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.thread::-webkit-scrollbar { display: none; }
+.day { align-self: center; flex: none; margin: 0 0 2.2cqw; font-size: 3.2cqw; color: #8e8e93; text-align: center; line-height: 1.3; }
+.day b { display: block; font-weight: 600; }
+
+.msg {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  max-width: 80%;
+  margin: 0;
+  padding: 2.3cqw 3.9cqw 2.5cqw;
+  border-radius: 6.2cqw;
+  background: #e9e9eb;
+  font-size: 5cqw;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  transform-origin: 0 100%;
+  animation: msgIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* the newest text in a run gets the tail */
+.tail::before {
+  content: "";
+  position: absolute;
+  left: -1.8cqw;
+  bottom: 0;
+  width: 5cqw;
+  height: 5cqw;
+  background: #e9e9eb;
+  border-bottom-right-radius: 4cqw;
+}
+.tail::after {
+  content: "";
+  position: absolute;
+  left: -3.8cqw;
+  bottom: 0;
+  width: 3.8cqw;
+  height: 5.4cqw;
+  background: #fff;
+  border-bottom-right-radius: 2.8cqw;
+}
+/* room for Roko's heart on the last text */
+.hearted { margin-top: 2.6cqw; }
+.tap {
+  position: absolute;
+  z-index: 1;
+  top: -3.6cqw;
+  right: -3.6cqw;
+  width: 7.8cqw;
+  height: 7.8cqw;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #0a84ff;
+  color: #fff;
+  box-shadow: 0 0 0 0.8cqw #fff;
+  animation: tapIn 0.45s 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.tap svg { width: 4.4cqw; height: 4.4cqw; }
+
+/* "typing…" bubble before each new text */
+.typing {
+  position: relative;
+  flex: none;
+  align-self: flex-start;
+  display: flex;
+  gap: 1.1cqw;
+  padding: 3.5cqw 4cqw;
+  border-radius: 6.2cqw;
+  background: #e9e9eb;
+  transform-origin: 0 100%;
+  animation: msgIn 0.3s ease-out both;
+}
+.typing::before,
+.typing::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: #e9e9eb;
+}
+.typing::before { left: -0.4cqw; bottom: -0.4cqw; width: 3cqw; height: 3cqw; }
+.typing::after { left: -2cqw; bottom: -2cqw; width: 1.5cqw; height: 1.5cqw; }
+.typing span {
+  width: 2.2cqw;
+  height: 2.2cqw;
+  border-radius: 50%;
+  background: #8e8e93;
+  animation: dot 1.2s infinite ease-in-out;
+}
+.typing span:nth-child(2) { animation-delay: 0.18s; }
+.typing span:nth-child(3) { animation-delay: 0.36s; }
+
+/* input bar */
+.input { flex: none; display: flex; align-items: center; gap: 2.2cqw; padding: 1.6cqw 3.6cqw 7.4cqw; }
+.plus {
+  flex: none;
+  width: 8.6cqw;
+  height: 8.6cqw;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e9e9eb;
+  color: #7c7c80;
+  font-size: 6.4cqw;
+  line-height: 1;
+}
+.field {
+  flex: 1;
+  height: 8.6cqw;
+  border-radius: 5cqw;
+  border: 1px solid #d1d1d6;
+  display: flex;
+  align-items: center;
+  padding: 0 3.6cqw;
+  font-size: 4.2cqw;
+  color: #b4b4b9;
+}
+
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(3cqw) scale(0.95); }
+}
+@keyframes tapIn {
+  from { opacity: 0; transform: scale(0.3); }
+}
+@keyframes dot {
+  0%, 60%, 100% { opacity: 0.35; transform: none; }
+  30% { opacity: 1; transform: translateY(-0.6cqw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg, .tap, .typing, .typing span { animation: none; }
+}
